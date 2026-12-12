@@ -7,6 +7,7 @@ from .brute_force import brute_force, find_optimum
 from .heuristics import HEURISTICS, run_heuristic
 from .profiling import STRATEGIES as PROFILING_STRATEGIES, run_profile
 from .classes import funcNode
+from . import timing
 
 # name -> function taking (nodes, root, maxMem) and returning
 # (feasible, memory, operation cost, combination), for every heuristic and
@@ -102,6 +103,8 @@ CSV_COLUMNS = [
     "optimumMemory", "optimumCost", "optimumCheckpoints",
     # strategy (a heuristic or a profiling strategy)
     "strategy", "feasible", "memory", "cost", "checkpoints", "costRatio", "isOptimal",
+    # brute force and strategy decision time
+    "bruteForceTime", "strategyTime"
 ]
 
 
@@ -127,6 +130,7 @@ def experiment_rows(settings):
 
     # Brute force once per tree, then reuse the results for every alpha
     minMem, maxMem, results = brute_force(checkpointable, root)
+    bruteForceTime = timing.lastDecisionTime
 
     treeRow = {
         "seed": seed, "nodes": n,
@@ -136,6 +140,7 @@ def experiment_rows(settings):
         "maxSnapshotCost": maxSnapshotCost,
         **measure_tree(root, nodes),
         "minMemory": minMem, "maxMemory": maxMem,
+        "bruteForceTime": bruteForceTime
     }
 
     rows = []
@@ -146,6 +151,7 @@ def experiment_rows(settings):
 
         for name, run in STRATEGIES.items():
             feasible, memory, cost, combination = run(checkpointable, root, limit)
+            decisionTime = timing.lastDecisionTime
 
             rows.append({
                 **treeRow,
@@ -157,6 +163,7 @@ def experiment_rows(settings):
                 "checkpoints": checkpointed_names(checkpointable, combination),
                 "costRatio": cost / optCost if feasible else "",
                 "isOptimal": feasible and cost == optCost,
+                "strategyTime": decisionTime
             })
 
     return rows

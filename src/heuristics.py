@@ -1,7 +1,9 @@
 from .cost import calculate_memory_cost, calculate_operation_cost
 from .parser import perform_checkpointing
+from .timing import timed
 
 
+@timed
 def greedyCheckpointing(nodes, root, maxMem, increasing=True):
     ordered = sorted(nodes, key=lambda n: n.calculate_memory_own_run_cost(), reverse=not increasing)
 
@@ -16,7 +18,7 @@ def greedyCheckpointing(nodes, root, maxMem, increasing=True):
     return calculate_memory_cost(nodes, root) <= maxMem
 
 
-
+@timed
 def greedyCheckpointRemoval(nodes, root, maxMem, increasing=True):
     perform_checkpointing(nodes, [True] * len(nodes))
 

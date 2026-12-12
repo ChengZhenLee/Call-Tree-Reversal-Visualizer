@@ -1,7 +1,9 @@
 from .cost import calculate_memory_cost, calculate_operation_cost
 from .parser import perform_checkpointing
+from .timing import timed
 
 
+@timed
 def profile(nodes ,root, maxMem, strategy):
     for node in nodes:
         node.checkpoint = True

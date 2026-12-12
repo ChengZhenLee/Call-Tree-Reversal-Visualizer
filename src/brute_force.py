@@ -1,11 +1,13 @@
 from .parser import permute, perform_checkpointing
 from .cost import calculate_memory_cost, calculate_operation_cost
+from .timing import timed
 
 
 # Try every checkpoint combination of the nodes (leave the root out) and record
 # (memory, operation cost, combination) for each one.
 # Returns the lowest memory, the highest memory and every result, so the optimum
 # for any memory limit can be found without running this again
+@timed
 def brute_force(nodes, root):
     results = []
     for combination in permute(len(nodes)):
