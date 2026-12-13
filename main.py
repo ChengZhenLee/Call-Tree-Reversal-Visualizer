@@ -35,12 +35,14 @@ if __name__ == "__main__":
                                 "random: one random tree, its optimum, every heuristic and every "
                                 "profiling strategy (ignores --input); "
                                 "experiment: generate random trees, compare the strategies with the optimum "
-                                "and write a CSV (needs numpy, ignores --input) "
+                                "and write a CSV (needs numpy, ignores --input); "
+                                "chains: generate chains, compare the strategies with the brute force and "
+                                "the DP and write a CSV (ignores --input) "
                                 "(default: %(default)s)")
     argParser.add_argument("-i", "--input", default="input.json",
                            help="input json file (default: %(default)s)")
     argParser.add_argument("-o", "--output", default=None,
-                           help="output file (default: output.tex, or results.csv for experiment)")
+                           help="output file (default: output.tex, results.csv for experiment, chains.csv for chains)")
 
     randomArgs = argParser.add_argument_group("random mode")
     randomArgs.add_argument("--nodes", type=int, default=DEFAULT_OPTIONS["nodes"],
@@ -66,11 +68,12 @@ if __name__ == "__main__":
 
     experimentArgs = argParser.add_argument_group("experiment mode")
     experimentArgs.add_argument("-t", "--trees", type=int, default=DEFAULT_OPTIONS["trees"],
-                                help="trees (seeds) per combination of settings (default: %(default)s)")
+                                help="trees (seeds) per combination of settings; in chains mode, random chains per combination "
+                                     "(default: %(default)s)")
     experimentArgs.add_argument("-j", "--jobs", type=int, default=DEFAULT_OPTIONS["jobs"],
                                 help="worker processes, 1 runs without any (default: one per CPU core)")
     args = argParser.parse_args()
 
-    output = args.output or ("results.csv" if args.mode == "experiment" else "output.tex")
+    output = args.output or {"experiment": "results.csv", "chains": "chains.csv"}.get(args.mode, "output.tex")
     options = {name: getattr(args, name) for name in DEFAULT_OPTIONS}
     raise SystemExit(main(args.input, output, args.mode, **options))

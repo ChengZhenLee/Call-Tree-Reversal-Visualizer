@@ -1,3 +1,6 @@
+from .timing import timed
+
+
 def dp_checkpointing(root, checkpoints):
     children = root.children
     mappedNodes = {}
@@ -94,16 +97,79 @@ def create_visual_table(table, checkpoints):
     return visual_table
 
 
-# Operation cost and peak memory of the DP schedule. Every step is recorded once
-# when it is reversed, on top of the advancing counted in the table. Steps are
-# reversed one at a time and stored states are free, so the peak memory is the
-# largest single step
-def dp_costs(root, visualTable, checkpoints):
-    stepCosts = [sum(child.costs) for child in root.children]
-    advanceCost = visualTable[(0, len(stepCosts))][checkpoints - 1][0]
-
-    return sum(stepCosts) + advanceCost, max(stepCosts, default=0)
-
-
 def check_evolution(nodes, root):
     return all(node.parent is root and len(node.children) == 0 for node in nodes) and sum(root.costs) == 0
+
+
+# Run time and peak memory of the DP schedule, scored with the same rules as
+# the call tree (cost.py), so the numbers can be compared with the heuristics:
+#   - running a step costs its tape size; recording its tape holds that much
+#     memory until the step is reversed
+#   - the state before step i is the input of step i, so storing it costs that
+#     function's snapshot to save, the same again for every load, and holds the
+#     snapshot in memory until its last use
+# The table only counts advancing, so the schedule is optimal for advancing
+# but the saves and loads are added on top
+def dp_schedule_costs(root, visualTable, checkpoints):
+    steps = root.children
+    run = [0] + [sum(step.costs) for step in steps]     # run[i]: step i
+    snap = [0] + [step.snapshot for step in steps]      # snap[i]: state before step i
+
+    # Reverse steps f+1..t with c checkpoints, starting with the state before
+    # step f+1 stored and live. held: memory already held when called.
+    # Returns (time, peak memory)
+    def reverse(f, t, c, held):
+        # One step: record and reverse it. The stored state is used for the
+        # last time, so it is freed first
+        if t - f == 1:
+            return run[t], held - snap[f + 1] + run[t]
+
+        # Split point: the table's, or f + 1 when every state can be stored
+        if c == 1:
+            s = t - 1
+        elif c >= t - f - 1:
+            s = f + 1
+        else:
+            s = visualTable[(f, t)][c - 1][1]
+
+        advance = sum(run[f + 1:s + 1])
+
+        if s == t - 1:
+            # Advance to the last step and record it straight away, without
+            # storing the state before it. Then load the state at f again
+            time, peak = advance + run[t], held + run[t]
+            leftTime, leftPeak = reverse(f, t - 1, c, held)
+            return time + snap[f + 1] + leftTime, max(peak, leftPeak)
+
+        # Advance to s, store the state there, reverse the right part with one
+        # checkpoint fewer, then load the state at f and reverse the left part
+        rightTime, rightPeak = reverse(s, t, c - 1, held + snap[s + 1])
+        leftTime, leftPeak = reverse(f, s, c, held)
+        time = advance + snap[s + 1] + rightTime + snap[f + 1] + leftTime
+        return time, max(rightPeak, leftPeak)
+
+    if not steps:
+        return 0, 0
+
+    # The state before step 1 is stored at the start
+    time, peak = reverse(0, len(steps), checkpoints, snap[1])
+    return snap[1] + time, peak
+
+
+# The fastest DP schedule that fits in the memory limit. The DP counts
+# checkpoints, not memory, so try every number of checkpoints, score each
+# schedule with dp_schedule_costs and keep the fastest one within maxMem.
+# Returns (feasible, peak memory, run time, checkpoints used), or the schedule
+# with the lowest peak memory when none fits
+@timed
+def dp_for_memory(root, maxMem):
+    best = None
+    for checkpoints in range(1, len(root.children) + 1):
+        visualTable = dp_checkpointing(root, checkpoints)
+        time, peak = dp_schedule_costs(root, visualTable, checkpoints)
+        feasible = peak <= maxMem
+        key = (not feasible, time if feasible else peak)
+        if best is None or key < best[0]:
+            best = (key, (feasible, peak, time, checkpoints))
+
+    return best[1]

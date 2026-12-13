@@ -1,6 +1,6 @@
 import random
 
-from .dp import dp_checkpointing, dp_costs, check_evolution
+from .dp import dp_checkpointing, dp_schedule_costs, check_evolution
 from .cost import calculate_operation_cost, calculate_memory_cost
 from .heuristics import HEURISTICS, run_heuristic
 from .latex import draw_tree, latex_header, latex_footer
@@ -81,7 +81,7 @@ def run_dp(checkpointable, root, limits):
     visualTable = dp_checkpointing(root, checkpoints)
 
     # The call tree cost functions don't describe the DP schedule, so use its own costs
-    operationCost, peakMemory = dp_costs(root, visualTable, checkpoints)
+    operationCost, peakMemory = dp_schedule_costs(root, visualTable, checkpoints)
     stats = [("Operation cost", operationCost), ("Checkpoint limit", checkpoints)]
 
     status = ""
@@ -195,6 +195,13 @@ def run_experiment(inputName, outputName, options):
     generate_random_trees(outputName, options["trees"], options["jobs"])
 
 
+# Generate chains, compare the heuristics, the brute force and the DP, and write
+# a CSV. Ignores the input file
+def run_chains(inputName, outputName, options):
+    from .chain_generator import generate_chains
+    generate_chains(outputName, options["trees"], options["jobs"])
+
+
 # Every mode takes (inputName, outputName, options), where options holds the
 # command line settings:
 #   "enumerate": every possible combination of checkpoints
@@ -203,6 +210,7 @@ def run_experiment(inputName, outputName, options):
 #   "dp": the dynamic programming schedule for the "checkpoints" in the input (evolution programs only)
 #   "random": one random tree, its optimum, every heuristic and every profiling strategy
 #   "experiment": random trees compared against the optimum, written to a CSV
+#   "chains": chains compared against the brute force and the DP, written to a CSV
 MODES = {
     "enumerate": latex_mode(enumerate_all),
     "heuristic": latex_mode(run_heuristics),
@@ -210,4 +218,5 @@ MODES = {
     "dp": latex_mode(run_dp),
     "random": run_random,
     "experiment": run_experiment,
+    "chains": run_chains,
 }

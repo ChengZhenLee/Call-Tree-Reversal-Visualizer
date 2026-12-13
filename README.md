@@ -206,7 +206,8 @@ others, so drop it before analysing.
   last call.
 - `snapshot` is the memory needed to store the function's inputs when it is
   checkpointed. Saving and loading it each cost this much work too. It is
-  optional and defaults to 0. The dp mode ignores it.
+  optional and defaults to 0. The dp mode counts it the same way for every
+  state it stores (the state before a step is that function's snapshot).
 - The functions must form a tree with exactly one root (a function nobody
   calls). The root is never checkpointed. A function may be called from only
   one place.
